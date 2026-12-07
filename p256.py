@@ -229,6 +229,42 @@ class P256Precompile:
     address = PRECOMPILE_ADDRESS
     gas = PRECOMPILE_GAS
 
+    @staticmethod
+    def encode_input(h, r, s, pub):
+        """Pack one 160-byte precompile input: hash || r || s || x || y.
+
+        >>> pre = P256Precompile()
+        >>> d = 7
+        >>> pub = public_key(d)
+        >>> msg = b"encode me"
+        >>> r, s = sign(d, msg)
+        >>> data = P256Precompile.encode_input(sha256(msg), r, s, pub)
+        >>> len(data)
+        160
+        >>> pre.call(data)
+        (1, 3450)
+        >>> P256Precompile.encode_input(b"short", r, s, pub)
+        Traceback (most recent call last):
+        ...
+        ValueError: msg_hash must be 32 bytes
+        >>> P256Precompile.encode_input(sha256(msg), 0, s, pub)
+        Traceback (most recent call last):
+        ...
+        ValueError: r/s out of range
+        >>> P256Precompile.encode_input(sha256(msg), r, s, (2, 3))
+        Traceback (most recent call last):
+        ...
+        ValueError: public key not on curve
+        """
+        if len(h) != 32:
+            raise ValueError("msg_hash must be 32 bytes")
+        if not (1 <= r < N and 1 <= s < N):
+            raise ValueError("r/s out of range")
+        if not is_on_curve(pub):
+            raise ValueError("public key not on curve")
+        return (h + r.to_bytes(32, "big") + s.to_bytes(32, "big")
+                + pub[0].to_bytes(32, "big") + pub[1].to_bytes(32, "big"))
+
     def call(self, data):
         """Verify one 160-byte precompile input; returns (output, gas)."""
         if len(data) != PRECOMPILE_INPUT_LEN:
